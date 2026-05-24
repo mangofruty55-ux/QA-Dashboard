@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Abyss Watcher QA</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg:      #080b14;
+    --surface: #0d1220;
+    --border:  #1a2340;
+    --purple:  #7b2fff;
+    --cyan:    #00e5ff;
+    --green:   #4ade80;
+    --red:     #f87171;
+    --yellow:  #fbbf24;
+    --text:    #c8d6f0;
+    --dim:     #4a5580;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content:'';
+    position:fixed;
+    inset:0;
+    background-image:
+      linear-gradient(rgba(123,47,255,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(123,47,255,.03) 1px, transparent 1px);
+    background-size:40px 40px;
+    pointer-events:none;
+  }
+
+  /* ── HEADER ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 40px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    position: relative;
+  }
+  header::after {
+    content:'';
+    position:absolute;
+    bottom:-1px; left:0;
+    width:300px; height:1px;
+    background:linear-gradient(90deg, var(--purple), transparent);
+  }
+  .logo { font-size:22px; font-weight:800; letter-spacing:.05em;
+    background:linear-gradient(135deg,var(--purple),var(--cyan));
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .logo-sub { font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--dim); letter-spacing:.15em; text-transform:uppercase; }
+  .header-right { margin-left:auto; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+
+  .status-pill {
+    display:flex; align-items:center; gap:8px;
+    padding:6px 14px; border:1px solid var(--border); border-radius:99px;
+    font-family:'Share Tech Mono',monospace; font-size:12px;
+  }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--dim); flex-shrink:0; }
+  .dot.idle    { background:var(--dim); }
+  .dot.running { background:var(--yellow); box-shadow:0 0 8px var(--yellow); animation:pulse 1s infinite; }
+  .dot.done    { background:var(--green); box-shadow:0 0 8px var(--green); }
+  .dot.error   { background:var(--red); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  .api-input-wrap { display:flex; gap:8px; align-items:center; }
+  .api-input {
+    background:var(--surface); border:1px solid var(--border); border-radius:6px;
+    color:var(--text); font-family:'Share Tech Mono',monospace; font-size:11px;
+    padding:6px 10px; width:220px;
+  }
+  .api-input::placeholder { color:var(--dim); }
+  .api-input:focus { outline:none; border-color:var(--purple); }
+
+  .run-btn {
+    padding:8px 20px; background:var(--purple); border:none; border-radius:6px;
+    color:#fff; font-family:'Syne',sans-serif; font-weight:700; font-size:13px;
+    cursor:pointer; transition:opacity .2s; letter-spacing:.05em; flex-shrink:0;
+  }
+  .run-btn:hover:not(:disabled) { opacity:.85; }
+  .run-btn:disabled { opacity:.4; cursor:not-allowed; }
+
+  .poll-badge {
+    font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--dim);
+    padding:3px 8px; border:1px solid var(--border); border-radius:4px;
+  }
+  .poll-badge.live { color:var(--cyan); border-color:rgba(0,229,255,.3); }
+
+  /* ── MAIN ── */
+  main { padding:28px 40px; max-width:1400px; margin:0 auto; }
+
+  /* ── SUMMARY ── */
+  .summary {
+    display:grid;
+    grid-template-columns:repeat(6, 1fr);
+    gap:14px;
+    margin-bottom:28px;
+  }
+  @media(max-width:900px) { .summary { grid-template-columns:repeat(3,1fr); } }
+  @media(max-width:500px) { .summary { grid-template-columns:repeat(2,1fr); } }
+
+  .stat-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:10px; padding:18px; position:relative; overflow:hidden;
+  }
+  .stat-card::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:2px;
+    background:var(--accent, var(--purple));
+  }
+  .stat-value { font-size:30px; font-weight:800; line-height:1; }
+  .stat-label { font-size:10px; color:var(--dim); text-transform:uppercase;
+    letter-spacing:.1em; margin-top:5px; font-family:'Share Tech Mono',monospace; }
+
+  /* ── PROGRESS ── */
+  .progress-bar { height:3px; background:var(--border); border-radius:2px; margin-bottom:24px; overflow:hidden; display:none; }
+  .progress-fill { height:100%; background:linear-gradient(90deg,var(--purple),var(--cyan)); transition:width .3s; }
+
+  /* ── BRAIN STATE BAR ── */
+  .brain-bar {
+    display:flex; gap:16px; align-items:center; flex-wrap:wrap;
+    background:var(--surface); border:1px solid var(--border); border-radius:8px;
+    padding:10px 16px; margin-bottom:20px; font-family:'Share Tech Mono',monospace; font-size:11px;
+  }
+  .brain-pill { color:var(--cyan); }
+  .brain-pill span { color:var(--dim); margin-right:4px; }
+  #brainBar { display:none; }
+
+  /* ── CATEGORIES ── */
+  .categories { display:flex; flex-direction:column; gap:20px; }
+
+  .category-block {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:12px; overflow:hidden;
+  }
+  .cat-header {
+    padding:12px 20px; display:flex; align-items:center; gap:10px;
+    border-bottom:1px solid var(--border); font-size:13px; font-weight:700; letter-spacing:.05em;
+  }
+  .cat-badge { margin-left:auto; font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--dim); }
+
+  .test-row {
+    display:grid;
+    grid-template-columns:26px 1fr 110px 1fr auto;
+    align-items:start;
+    gap:10px;
+    padding:11px 20px;
+    border-bottom:1px solid rgba(26,35,64,.5);
+    transition:background .15s;
+  }
+  .test-row:last-child { border-bottom:none; }
+  .test-row:hover { background:rgba(123,47,255,.05); }
+
+  .test-icon { font-size:15px; text-align:center; padding-top:1px; }
+  .test-name { font-size:13px; font-weight:600; }
+  .test-cmd  { font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--dim);
+    background:rgba(0,0,0,.3); padding:3px 7px; border-radius:4px; word-break:break-all; }
+  .test-note { font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--dim);
+    font-style:italic; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .test-time { font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--dim); text-align:right; flex-shrink:0; }
+  .test-time.fast      { color:var(--green); }
+  .test-time.slow      { color:var(--yellow); }
+  .test-time.very-slow { color:var(--red); }
+
+  .checks { display:flex; gap:4px; flex-wrap:wrap; }
+  .check-pill {
+    font-family:'Share Tech Mono',monospace; font-size:9px;
+    padding:2px 6px; border-radius:4px;
+    background:rgba(74,222,128,.1); color:var(--green); border:1px solid rgba(74,222,128,.2);
+  }
+  .check-pill.fail    { background:rgba(248,113,113,.1); color:var(--red); border-color:rgba(248,113,113,.2); }
+  .check-pill.pending { background:rgba(74,85,128,.1); color:var(--dim); border-color:rgba(74,85,128,.2); }
+
+  .spinner {
+    width:14px; height:14px; border:2px solid var(--border);
+    border-top-color:var(--purple); border-radius:50%;
+    animation:spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* ── IDLE STATE ── */
+  .idle-state {
+    text-align:center; padding:60px 20px; color:var(--dim);
+  }
+  .idle-state h2 { font-size:22px; margin-bottom:10px; color:var(--text); }
+  .idle-state p  { font-size:13px; line-height:1.7; }
+  .idle-state .setup-hint {
+    margin-top:24px; padding:16px; background:var(--surface);
+    border:1px solid var(--border); border-radius:8px;
+    font-family:'Share Tech Mono',monospace; font-size:11px; text-align:left;
+    max-width:500px; margin-inline:auto; line-height:2;
+  }
+  .idle-state .setup-hint .hl { color:var(--cyan); }
+  .idle-state .setup-hint .cm { color:var(--green); }
+
+  /* ── CONNECTION ERROR ── */
+  .conn-error {
+    text-align:center; padding:40px; background:rgba(248,113,113,.05);
+    border:1px solid rgba(248,113,113,.2); border-radius:10px; margin-bottom:20px;
+  }
+  .conn-error h3 { color:var(--red); margin-bottom:8px; }
+  .conn-error p  { font-size:12px; color:var(--dim); font-family:'Share Tech Mono',monospace; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">𝐀𝐛𝐲𝐬𝐬 𝐖𝐚𝐭𝐜𝐡𝐞𝐫</div>
+    <div class="logo-sub">QA Dashboard · AI Brain Edition</div>
+  </div>
+  <div class="header-right">
+    <div class="api-input-wrap">
+      <input class="api-input" id="apiUrl" placeholder="http://localhost:3055" value="http://localhost:3055">
+      <input class="api-input" id="apiSecret" type="password" placeholder="QA secret" style="width:130px">
+    </div>
+    <div class="status-pill">
+      <div class="dot idle" id="statusDot"></div>
+      <span id="statusText">IDLE</span>
+    </div>
+    <span class="poll-badge" id="pollBadge">Not polling</span>
+    <button class="run-btn" id="runBtn" onclick="triggerRun()">▶ Run Tests</button>
+  </div>
+</header>
+
+<main>
+  <!-- SUMMARY -->
+  <div class="summary">
+    <div class="stat-card" style="--accent:var(--purple)">
+      <div class="stat-value" id="s-total">—</div>
+      <div class="stat-label">Total Tests</div>
+    </div>
+    <div class="stat-card" style="--accent:var(--green)">
+      <div class="stat-value" id="s-passed" style="color:var(--green)">—</div>
+      <div class="stat-label">Passed</div>
+    </div>
+    <div class="stat-card" style="--accent:var(--red)">
+      <div class="stat-value" id="s-failed" style="color:var(--red)">—</div>
+      <div class="stat-label">Failed</div>
+    </div>
+    <div class="stat-card" style="--accent:var(--cyan)">
+      <div class="stat-value" id="s-time">—</div>
+      <div class="stat-label">Total Time</div>
+    </div>
+    <div class="stat-card" style="--accent:var(--yellow)">
+      <div class="stat-value" id="s-pct">—</div>
+      <div class="stat-label">Pass Rate</div>
+    </div>
+    <div class="stat-card" style="--accent:var(--purple)">
+      <div class="stat-value" id="s-essence" style="font-size:18px;padding-top:6px">—</div>
+      <div class="stat-label">Brain Essence</div>
+    </div>
+  </div>
+
+  <!-- BRAIN STATE -->
+  <div class="brain-bar" id="brainBar">
+    <div class="brain-pill"><span>STATUS:</span><span id="b-status">—</span></div>
+    <div class="brain-pill"><span>ESSENCE:</span><span id="b-essence">—</span></div>
+    <div class="brain-pill"><span>SOULS:</span><span id="b-souls">—</span></div>
+    <div class="brain-pill"><span>LAST RUN:</span><span id="b-lastrun">—</span></div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="progress-bar" id="progressBar">
+    <div class="progress-fill" id="progressFill" style="width:0%"></div>
+  </div>
+
+  <!-- CONTENT -->
+  <div id="content">
+    <div class="idle-state">
+      <h2>🧠 AI Brain Ready</h2>
+      <p>
+        Enter your QA bot's URL and secret, then click <strong>Run Tests</strong>.<br>
+        The dashboard polls live results every 2 seconds while the brain runs.
+      </p>
+      <div class="setup-hint">
+        <div><span class="hl">qa-bot.js</span> — runs alongside your bot on Railway</div>
+        <div><span class="cm">QA_TOKEN</span> = second Discord bot token</div>
+        <div><span class="cm">QA_CHANNEL_ID</span> = test channel ID</div>
+        <div><span class="cm">TARGET_BOT_ID</span> = 1500488671055450243</div>
+        <div><span class="cm">DASHBOARD_SECRET</span> = any secret string</div>
+        <div><span class="cm">PORT</span> = 3055 (or any open port)</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ── STATE ──
+let pollInterval = null;
+let knownResults = {};    // id → result
+let isRunning    = false;
+const POLL_MS    = 2000;
+
+// ── HELPERS ──
+function baseUrl()    { return (document.getElementById('apiUrl').value || 'http://localhost:3055').replace(/\/$/, ''); }
+function apiSecret()  { return document.getElementById('apiSecret').value || ''; }
+
+function setStatus(state, text) {
+  document.getElementById('statusDot').className  = `dot ${state}`;
+  document.getElementById('statusText').textContent = text;
+}
+
+function setPollBadge(live, text) {
+  const b = document.getElementById('pollBadge');
+  b.textContent = text;
+  b.className   = live ? 'poll-badge live' : 'poll-badge';
+}
+
+// ── TRIGGER RUN ──
+async function triggerRun() {
+  try {
+    const res = await fetch(`${baseUrl()}/run`, {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json', 'X-QA-Secret': apiSecret() },
+      body: JSON.stringify({ secret: apiSecret() }),
+    });
+    if (res.status === 401) { alert('❌ Wrong secret!'); return; }
+    startPolling();
+  } catch(e) {
+    alert(`❌ Cannot reach QA bot at ${baseUrl()}\nMake sure it's running.`);
+  }
+}
+
+// ── POLLING ──
+function startPolling() {
+  if (pollInterval) clearInterval(pollInterval);
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('progressBar').style.display = 'block';
+  setStatus('running', 'RUNNING');
+  setPollBadge(true, '⟳ Polling');
+  knownResults = {};
+  pollInterval = setInterval(poll, POLL_MS);
+  poll();
+}
+
+async function poll() {
+  try {
+    const res  = await fetch(`${baseUrl()}/results`);
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+
+    updateBrain(data.brain);
+    updateSummary(data.summary, data.status);
+    renderResults(data.results, data.status);
+    updateProgress(data.results.length, data.status);
+
+    if (data.status === 'done') {
+      stopPolling('done');
+    } else if (data.status === 'idle' && !isRunning) {
+      // Just connected, not yet started
+      setStatus('idle', 'IDLE');
+      setPollBadge(true, '⟳ Watching');
+    }
+    setPollBadge(true, `⟳ Live · ${new Date().toLocaleTimeString()}`);
+    document.getElementById('content').querySelector('.conn-error')?.remove();
+  } catch(e) {
+    showConnError(e.message);
+  }
+}
+
+function stopPolling(state) {
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = null;
+  document.getElementById('runBtn').disabled = false;
+  const pct = knownResults ? Math.round(
+    Object.values(knownResults).filter(r=>r.allPassed).length /
+    Math.max(Object.values(knownResults).length, 1) * 100
+  ) : 0;
+  setStatus(state, state === 'done' ? `DONE · ${pct}% PASSED` : 'ERROR');
+  setPollBadge(false, 'Stopped');
+  document.getElementById('progressFill').style.width = '100%';
+}
+
+function showConnError(msg) {
+  const c = document.getElementById('content');
+  if (c.querySelector('.conn-error')) return;
+  const err = document.createElement('div');
+  err.className = 'conn-error';
+  err.innerHTML = `<h3>❌ Cannot reach QA bot</h3><p>${baseUrl()}<br>${msg}</p>`;
+  c.prepend(err);
+}
+
+// ── BRAIN STATE ──
+function updateBrain(brain) {
+  if (!brain) return;
+  document.getElementById('brainBar').style.display = 'flex';
+  document.getElementById('b-status').textContent   = 'Active';
+  document.getElementById('b-essence').textContent  = (brain.essence || 0).toLocaleString();
+  document.getElementById('b-souls').textContent    = (brain.souls   || 0).toLocaleString();
+  document.getElementById('b-lastrun').textContent  = brain.lastTestRun
+    ? new Date(brain.lastTestRun).toLocaleTimeString() : 'Never';
+  document.getElementById('s-essence').textContent  = (brain.essence || 0).toLocaleString();
+}
+
+// ── SUMMARY ──
+function updateSummary(summary, status) {
+  if (!summary) return;
+  document.getElementById('s-total').textContent  = summary.total  || '—';
+  document.getElementById('s-passed').textContent = summary.passed || '—';
+  document.getElementById('s-failed').textContent = summary.failed || '—';
+  const pct = summary.total > 0 ? Math.round(summary.passed / summary.total * 100) : 0;
+  document.getElementById('s-pct').textContent = summary.total > 0 ? `${pct}%` : '—';
+}
+
+// ── PROGRESS BAR ──
+function updateProgress(count, status) {
+  const TOTAL_APPROX = 50; // approximate total
+  const pct = status === 'done' ? 100 : Math.min(Math.round(count / TOTAL_APPROX * 100), 95);
+  document.getElementById('progressFill').style.width = `${pct}%`;
+}
+
+// ── RENDER RESULTS ──
+function renderResults(results, status) {
+  if (!results?.length && status !== 'running') return;
+
+  // Track by id
+  const byId = {};
+  for (const r of results) byId[r.test.id] = r;
+
+  // Group by category
+  const cats = {};
+  for (const r of results) {
+    const c = r.test.category;
+    if (!cats[c]) cats[c] = [];
+    cats[c].push(r);
+  }
+
+  // Current test (last result if still running)
+  const currentId = status === 'running' ? results[results.length - 1]?.test?.id : null;
+
+  let html = '<div class="categories">';
+  for (const [cat, items] of Object.entries(cats)) {
+    const catPassed = items.filter(i => i.allPassed).length;
+    const catTotal  = items.length;
+    html += `
+      <div class="category-block">
+        <div class="cat-header">
+          <span>${cat}</span>
+          <span class="cat-badge">${catPassed}/${catTotal}</span>
+        </div>`;
+
+    for (const r of items) {
+      const ms        = r.elapsed;
+      const timeClass = ms < 3000 ? 'fast' : ms < 6000 ? 'slow' : 'very-slow';
+      const icon      = r.allPassed ? '✅' : '❌';
+
+      const checksHtml = r.checks.map(c =>
+        `<span class="check-pill ${c.passed ? '' : 'fail'}">${c.name}</span>`
+      ).join('');
+
+      const noteHtml = r.note ? `<div class="test-note" title="${r.note}">${r.note}</div>` : '';
+
+      html += `
+        <div class="test-row">
+          <div class="test-icon">${icon}</div>
+          <div>
+            <div class="test-name">${r.test.label}</div>
+            ${noteHtml}
+          </div>
+          <div class="test-cmd">${r.test.id}</div>
+          <div class="checks">${checksHtml}</div>
+          <div class="test-time ${timeClass}">${ms}ms</div>
+        </div>`;
+    }
+
+    html += '</div>';
+  }
+
+  // If running and nothing yet, show spinner
+  if (status === 'running' && results.length === 0) {
+    html += `
+      <div class="category-block">
+        <div class="cat-header">
+          <div class="spinner" style="margin-right:8px"></div>
+          <span>Tests initializing...</span>
+        </div>
+      </div>`;
+  }
+
+  html += '</div>';
+  document.getElementById('content').innerHTML = html;
+
+  // Update total time
+  if (results.length > 0) {
+    const totalMs = results.reduce((a, r) => a + (r.elapsed || 0), 0);
+    document.getElementById('s-time').textContent = `${(totalMs/1000).toFixed(1)}s`;
+  }
+}
+
+// ── AUTO-CONNECT ──
+// On load, try to connect to bot and watch status
+window.addEventListener('load', async () => {
+  try {
+    const res = await fetch(`${baseUrl()}/status`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.status === 'running') {
+        startPolling();
+      } else {
+        setStatus('idle', data.botReady ? 'BOT ONLINE' : 'IDLE');
+        setPollBadge(false, 'Bot reachable ✓');
+      }
+    }
+  } catch {}
+});
+</script>
+
+</body>
+</html>
